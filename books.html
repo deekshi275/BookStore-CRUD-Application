@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Books Collection</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-gradient">
+    <div class="container">
+        <header>
+            <h1>📚 Books Collection</h1>
+            <p>Browse our collection of amazing books</p>
+            <a href="index.html" class="nav-link">Add New Book</a>
+            <p style="margin-top: 15px; color: var(--color-text-secondary);">Manage your book collection</p>
+        </header>
+
+        <div class="books-grid" id="booksContainer">
+            <!-- Books will be dynamically loaded here -->
+            <div class="no-books">
+                <p>No books available yet. Add some books using the "Add New Book" page.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api/books';
+
+        // Function to display books
+        function displayBooks(books) {
+            const container = document.getElementById('booksContainer');
+            
+            if (books.length === 0) {
+                container.innerHTML = '<div class="no-books"><p>No books available yet. Add some books using the "Add New Book" page.</p></div>';
+                return;
+            }
+
+            container.innerHTML = books.map(book => `
+                <div class="book-card">
+                    <div class="book-cover">📖</div>
+                    <div class="book-title">${book.name}</div>
+                    <div class="book-author">by ${book.author}</div>
+                    <div class="book-info">
+                        <span>📚 Book</span>
+                        <span>⭐ 5.0</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Fetch books from API
+        async function fetchBooks() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error('Failed to fetch books');
+                const books = await response.json();
+                displayBooks(books);
+            } catch (error) {
+                console.error('Error fetching books:', error);
+                document.getElementById('booksContainer').innerHTML = 
+                    '<div class="no-books"><p>Error loading books. Make sure the server is running.</p></div>';
+            }
+        }
+
+        // Display books when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            fetchBooks();
+        });
+    </script>
+</body>
+</html>

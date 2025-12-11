@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Storage</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <h1 class="text-center">📚 Book Storage</h1>
+        <p class="text-center mb-lg"><a href="books.html" class="nav-link">View Books Collection</a></p>
+        
+        <!-- Add/Edit Book Form Section -->
+        <div class="section">
+            <h2 id="formTitle">Add New Book</h2>
+            <form id="bookForm">
+                <input type="hidden" id="editIndex" value="-1">
+                
+                <div class="form-group">
+                    <label for="bookName">Book Name:</label>
+                    <input type="text" id="bookName" name="bookName" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="author">Author:</label>
+                    <input type="text" id="author" name="author" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="details">Details:</label>
+                    <textarea id="details" name="details" rows="4"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full" id="saveButton">Save Book</button>
+                <button type="button" class="btn btn-secondary btn-full mt-lg" id="cancelButton" style="display: none;" onclick="cancelEdit()">Cancel</button>
+            </form>
+        </div>
+
+        <!-- Available Books Section -->
+        <div class="section">
+            <h2>Available Books</h2>
+            <div class="books-grid" id="booksContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api/books';
+        let books = [];
+        let editingBookId = null;
+
+        // Fetch books from API
+        async function fetchBooks() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error('Failed to fetch books');
+                books = await response.json();
+                displayBooks();
+            } catch (error) {
+                console.error('Error fetching books:', error);
+                document.getElementById('booksContainer').innerHTML = 
+                    '<div class="empty-message">Error loading books. Make sure the server is running.</div>';
+            }
+        }
+
+        // Display books in grid
+        function displayBooks() {
+            const container = document.getElementById('booksContainer');
+            
+            if (books.length === 0) {
+                container.innerHTML = '<div class="empty-message">No books saved yet. Add your first book above!</div>';
+                return;
+            }
+
+            container.innerHTML = books.map((book) => `
+                <div class="book-item">
+                    <h3>${book.name}</h3>
+                    <div class="author">by ${book.author}</div>
+                    <div class="details">${book.details || 'No details provided.'}</div>
+                    <div class="book-actions">
+                        <button class="btn-edit" onclick="editBook('${book._id}')">Edit</button>
+                        <button class="btn-delete" onclick="deleteBook('${book._id}')">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Edit book function
+        function editBook(bookId) {
+            const book = books.find(b => b._id === bookId);
+            if (!book) return;
+
+            editingBookId = bookId;
+
+            // Populate form with book data
+            document.getElementById('bookName').value = book.name;
+            document.getElementById('author').value = book.author;
+            document.getElementById('details').value = book.details || '';
+            document.getElementById('editIndex').value = bookId;
+
+            // Update UI
+            document.getElementById('formTitle').textContent = 'Edit Book';
+            document.getElementById('saveButton').textContent = 'Update Book';
+            document.getElementById('cancelButton').style.display = 'block';
+
+            // Scroll to form
+            document.querySelector('.section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Cancel edit function
+        function cancelEdit() {
+            editingBookId = null;
+            document.getElementById('bookForm').reset();
+            document.getElementById('editIndex').value = '-1';
+            document.getElementById('formTitle').textContent = 'Add New Book';
+            document.getElementById('saveButton').textContent = 'Save Book';
+            document.getElementById('cancelButton').style.display = 'none';
+        }
+
+        // Delete book function
+        async function deleteBook(bookId) {
+            if (!confirm('Are you sure you want to delete this book?')) return;
+
+            try {
+                const response = await fetch(`${API_URL}/${bookId}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) throw new Error('Failed to delete book');
+
+                // If deleting the book being edited, cancel edit mode
+                if (editingBookId === bookId) {
+                    cancelEdit();
+                }
+
+                // Refresh books list
+                await fetchBooks();
+            } catch (error) {
+                console.error('Error deleting book:', error);
+                alert('Failed to delete book. Please try again.');
+            }
+        }
+
+        // Handle form submission
+        document.getElementById('bookForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const bookName = document.getElementById('bookName').value.trim();
+            const author = document.getElementById('author').value.trim();
+            const details = document.getElementById('details').value.trim();
+            const editId = document.getElementById('editIndex').value;
+
+            if (!bookName || !author) {
+                alert('Please fill in both book name and author.');
+                return;
+            }
+
+            const bookData = {
+                name: bookName,
+                author: author,
+                details: details
+            };
+
+            try {
+                let response;
+                if (editId !== '-1' && editingBookId) {
+                    // Update existing book
+                    response = await fetch(`${API_URL}/${editingBookId}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(bookData)
+                    });
+                } else {
+                    // Create new book
+                    response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(bookData)
+                    });
+                }
+
+                if (!response.ok) throw new Error('Failed to save book');
+
+                // Clear form and reset edit mode
+                cancelEdit();
+
+                // Refresh display
+                await fetchBooks();
+            } catch (error) {
+                console.error('Error saving book:', error);
+                alert('Failed to save book. Please try again.');
+            }
+        });
+
+        // Initial load
+        fetchBooks();
+    </script>
+</body>
+</html>
